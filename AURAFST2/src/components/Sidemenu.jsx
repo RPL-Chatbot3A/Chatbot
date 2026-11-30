@@ -91,7 +91,12 @@ export const Sidemenu = ({
         {/* Tombol Percakapan Baru */}
         <button
           type="button"
-          onClick={onNewChat}
+          onClick={() => {
+            onNewChat?.();
+            if (typeof window !== "undefined" && window.innerWidth < 768) {
+              onCloseSidebar?.();
+            }
+          }}
           tabIndex={isSidebarOpen ? 0 : -1}
           className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-full text-xs font-medium border transition-all cursor-pointer shadow-xs ${
             isDark
@@ -169,7 +174,12 @@ export const Sidemenu = ({
               >
                 <button
                   type="button"
-                  onClick={() => chatHistory.onOpen?.(conv.id)}
+                  onClick={() => {
+                    chatHistory.onOpen?.(conv.id);
+                    if (typeof window !== "undefined" && window.innerWidth < 768) {
+                      onCloseSidebar?.();
+                    }
+                  }}
                   className="flex-1 min-w-0 text-left truncate cursor-pointer hover:text-sky-500 flex items-center gap-2"
                   title={conv.title}
                 >
@@ -254,6 +264,11 @@ export const Sidemenu = ({
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      if (typeof window !== "undefined" && window.innerWidth < 768) {
+                        onCloseSidebar?.();
+                      }
+                    }}
                     className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                       isDark
                         ? "hover:bg-slate-750 text-slate-300 hover:text-white"

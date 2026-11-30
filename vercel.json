@@ -1,0 +1,11 @@
+{
+  "buildCommand": "cd AURAFST2 && npm run build",
+  "outputDirectory": "AURAFST2/dist",
+  "installCommand": "cd AURAFST2 && npm install",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

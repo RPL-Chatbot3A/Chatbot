@@ -6,7 +6,13 @@ import Auth from "./components/Auth";
 import { supabase } from "./config/supabase";
 
 function App() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  // Default sidebar: tertutup (false) di layar mobile (< 768px), terbuka (true) di layar desktop (>= 768px)
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+    if (typeof window !== "undefined") {
+      return window.innerWidth >= 768;
+    }
+    return false;
+  });
   const [chatSessionId, setChatSessionId] = useState(0);
   const [sidebarPrompt, setSidebarPrompt] = useState(null);
   const [session, setSession] = useState(null);
@@ -91,14 +97,14 @@ function App() {
     setSidebarPrompt(null);
     chatHistory.onNewChat?.();
     setChatSessionId((prev) => prev + 1);
-    if (window.innerWidth < 640) {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
       setIsSidebarOpen(false);
     }
   };
 
   const handleSelectPrompt = (promptText) => {
     setSidebarPrompt({ text: promptText, id: Date.now() });
-    if (window.innerWidth < 640) {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
       setIsSidebarOpen(false);
     }
   };
@@ -126,20 +132,30 @@ function App() {
 
   return (
     <div
-      className={`h-dvh w-full flex flex-row overflow-hidden font-sans transition-colors duration-200 ${
+      className={`relative h-dvh w-full flex flex-row overflow-hidden font-sans transition-colors duration-200 ${
         theme === "dark" ? "bg-slate-900 text-zinc-100" : "bg-slate-50 text-slate-800"
       }`}
     >
-      {/* Sidemenu Responsif */}
+      {/* 1. Backdrop Overlay Gelap Transparan di Layar Mobile (< md / < 768px) saat Sidebar Terbuka */}
+      {isSidebarOpen && (
+        <div
+          role="presentation"
+          onClick={() => setIsSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] md:hidden transition-opacity duration-300 cursor-pointer"
+          aria-label="Tutup sidebar"
+        />
+      )}
+
+      {/* 2. Sidemenu Responsif: Fixed Drawer melayang w-72 max-w-[80vw] di Mobile, Static Sidebar di Desktop */}
       <aside
-        className={`h-full overflow-hidden shrink-0 transition-[flex-basis,opacity,border-color,background-color] duration-300 ease-in-out ${
-          isSidebarOpen
-            ? `lg:basis-3/12 md:basis-4/12 sm:basis-5/12 xs:basis-full opacity-100 border-r ${
-                theme === "dark"
-                  ? "bg-slate-900 border-slate-800"
-                  : "bg-white border-slate-200 shadow-sm"
-              }`
-            : "basis-0 opacity-0 border-r-0 border-transparent pointer-events-none"
+        className={`h-full shrink-0 transition-transform duration-300 ease-in-out border-r z-50 ${
+          theme === "dark"
+            ? "bg-slate-900 border-slate-800"
+            : "bg-white border-slate-200 shadow-xl md:shadow-none"
+        } fixed inset-y-0 left-0 w-72 max-w-[80vw] ${
+          isSidebarOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
+        } md:static md:z-auto md:w-64 lg:w-72 md:translate-x-0 ${
+          isSidebarOpen ? "md:block md:pointer-events-auto" : "md:hidden"
         }`}
       >
         <Sidemenu
@@ -153,14 +169,8 @@ function App() {
         />
       </aside>
 
-      {/* Area ChatUI Responsif */}
-      <div
-        className={`min-w-0 h-full overflow-hidden transition-[flex-basis,opacity] duration-300 ease-in-out ${
-          isSidebarOpen
-            ? "lg:basis-9/12 md:basis-8/12 sm:basis-7/12 xs:basis-0 opacity-0 pointer-events-none sm:opacity-100 sm:pointer-events-auto"
-            : "basis-full opacity-100"
-        }`}
-      >
+      {/* 3. Area ChatUI Responsif: Tetap tampil utuh dan stabil di belakang drawer */}
+      <div className="flex-1 min-w-0 h-full overflow-hidden">
         <ChatUI
           key={chatSessionId}
           theme={theme}

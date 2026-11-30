@@ -526,7 +526,7 @@ export const ChatUI = ({
     >
       {!isSidebarOpen && (
         <div
-          className={`absolute inset-y-0 left-0 z-20 flex w-12 flex-col items-center gap-1 border-r pt-1.5 sm:pt-2.5 ${
+          className={`absolute inset-y-0 left-0 z-20 hidden md:flex w-12 flex-col items-center gap-1 border-r pt-1.5 sm:pt-2.5 ${
             isDark ? "border-slate-800" : "border-slate-200"
           }`}
         >
@@ -563,7 +563,7 @@ export const ChatUI = ({
       {/* Header Halaman Chat */}
       <header
         className={`relative shrink-0 flex items-center justify-between py-2.5 sm:py-3 transition-colors duration-200 ${
-          isSidebarOpen ? "px-3 sm:px-6" : "pl-16 pr-3 sm:pr-6"
+          isSidebarOpen ? "px-3 sm:px-6" : "px-3 sm:px-6 md:pl-16 md:pr-6"
         } ${
           isDark
             ? "bg-slate-900/90"
@@ -571,6 +571,21 @@ export const ChatUI = ({
         }`}
       >
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          {/* Tombol Buka Sidebar Khusus Layar Mobile (< md) */}
+          <button
+            type="button"
+            onClick={onOpenSidebar || onToggleSidebar}
+            aria-label="Buka sidebar"
+            title="Buka sidebar"
+            className={`p-1.5 -ml-1 rounded-lg transition-colors cursor-pointer md:hidden shrink-0 ${
+              isDark
+                ? "text-slate-300 hover:bg-slate-800 hover:text-white"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            }`}
+          >
+            <PanelLeft size={20} />
+          </button>
+
           {/* Maskot Avatar Mini di Header */}
           <div className="flex items-center gap-2 select-none min-w-0">
             <MascotCharacter size="xs" theme={theme} isSpeaking={isLoading} />
@@ -620,7 +635,7 @@ export const ChatUI = ({
         <span
           aria-hidden="true"
           className={`absolute bottom-0 right-0 h-px ${
-            isSidebarOpen ? "left-0" : "left-12"
+            isSidebarOpen ? "left-0" : "left-0 md:left-12"
           } ${isDark ? "bg-slate-800" : "bg-slate-200"}`}
         />
       </header>
@@ -632,7 +647,7 @@ export const ChatUI = ({
         className={`flex-1 overflow-y-auto ${
           isSidebarOpen
             ? "px-3 sm:px-6 pt-5 sm:pt-8"
-            : "pl-16 pr-3 sm:pr-6 pt-12"
+            : "px-3 sm:px-6 md:pl-16 md:pr-6 pt-5 sm:pt-8 md:pt-12"
         } pb-32 sm:pb-36 flex flex-col justify-between`}
       >
         {isInitialWelcome ? (
@@ -844,7 +859,7 @@ export const ChatUI = ({
       {/* Area Input Kapsul (Footer) */}
       <footer
         className={`w-full pb-3 sm:pb-4 pt-2 shrink-0 transition-colors duration-200 ${
-          isSidebarOpen ? "px-3 sm:px-6" : "pl-16 pr-3 sm:pr-6"
+          isSidebarOpen ? "px-3 sm:px-6" : "px-3 sm:px-6 md:pl-16 md:pr-6"
         } ${
           isDark ? "bg-slate-900/80" : "bg-slate-50/80"
         } backdrop-blur-md`}
