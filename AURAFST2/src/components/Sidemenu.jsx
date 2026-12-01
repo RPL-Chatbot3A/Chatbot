@@ -37,14 +37,19 @@ export const Sidemenu = ({
           - Tombol Tutup Sidebar
           - Tombol "+ Percakapan Baru"
           ======================================================== */}
-      <div
-        className={`shrink-0 p-3 pb-3 space-y-3 border-b ${
+      <header
+        className={`flex flex-col shrink-0 px-3 py-4 border-b gap-4 ${
           isDark ? "border-slate-800" : "border-slate-200"
         }`}
       >
         <div className="flex items-center justify-between gap-2 pt-0.5 pl-1">
           {/* Logo & Maskot */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <a
+            href=""
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2.5 min-w-0"
+          >
             <MascotCharacter size="xs" theme={theme} />
             <span
               className={`font-semibold text-sm tracking-tight truncate ${
@@ -53,7 +58,7 @@ export const Sidemenu = ({
             >
               AURA-FST
             </span>
-          </div>
+          </a>
 
           {/* Tombol Tutup Sidebar */}
           {onCloseSidebar && (
@@ -102,7 +107,7 @@ export const Sidemenu = ({
           <Plus size={16} className="text-sky-500 shrink-0" />
           <span className="truncate font-semibold">Percakapan Baru</span>
         </button>
-      </div>
+      </header>
 
       {/* ========================================================
           B. BAGIAN TENGAH (flex-1 overflow-y-auto)
@@ -121,7 +126,9 @@ export const Sidemenu = ({
           {chatHistory?.conversations?.length > 0 && (
             <span
               className={`text-[10px] px-1.5 py-0.2 rounded-full font-medium ${
-                isDark ? "bg-slate-800 text-slate-400" : "bg-slate-100 text-slate-500"
+                isDark
+                  ? "bg-slate-800 text-slate-400"
+                  : "bg-slate-100 text-slate-500"
               }`}
             >
               {chatHistory.conversations.length}
@@ -140,7 +147,8 @@ export const Sidemenu = ({
               Memuat riwayat...
             </p>
           </div>
-        ) : !chatHistory?.conversations || chatHistory.conversations.length === 0 ? (
+        ) : !chatHistory?.conversations ||
+          chatHistory.conversations.length === 0 ? (
           <div className="px-3 py-8 text-center">
             <MessageSquare
               size={24}
@@ -177,7 +185,9 @@ export const Sidemenu = ({
                     size={13}
                     className="text-slate-400 shrink-0 group-hover:text-sky-500"
                   />
-                  <span className="truncate">{conv.title || "Percakapan Baru"}</span>
+                  <span className="truncate">
+                    {conv.title || "Percakapan Baru"}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -204,7 +214,7 @@ export const Sidemenu = ({
           - Status Profil & Tombol Keluar Akun
           ======================================================== */}
       <div
-        className={`shrink-0 p-3 space-y-2 border-t ${
+        className={`flex flex-col shrink-0 p-3 border-t gap-4 ${
           isDark ? "border-slate-800 bg-slate-900" : "border-slate-200 bg-white"
         }`}
       >
@@ -233,7 +243,7 @@ export const Sidemenu = ({
           {/* Isi Popover Link Resmi */}
           {isPortalOpen && (
             <div
-              className={`absolute bottom-full left-0 right-0 mb-2 p-2 rounded-2xl border shadow-xl z-50 space-y-1 transition-all ${
+              className={`absolute bottom-12 left-0 right-0 p-2 rounded-2xl border shadow-xl z-50 transition-all ${
                 isDark
                   ? "bg-slate-850 border-slate-700 text-zinc-100 shadow-slate-950/80"
                   : "bg-white border-slate-200 text-slate-800 shadow-slate-300/60"
@@ -280,12 +290,14 @@ export const Sidemenu = ({
 
         {/* Profil Instansi */}
         <div
-          className={`flex items-center gap-2 px-1 text-[11px] ${
+          className={`flex items-center gap-2 text-xs px-3 ${
             isDark ? "text-slate-400" : "text-slate-500"
           }`}
         >
           <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-          <span className="truncate font-medium">Fakultas Sains &amp; Teknologi</span>
+          <span className="truncate font-medium">
+            Fakultas Sains &amp; Teknologi
+          </span>
         </div>
 
         {/* Tombol Logout */}
