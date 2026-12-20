@@ -10,6 +10,7 @@ import {
   ChevronUp,
   ChevronDown,
   ExternalLink,
+  Database,
 } from "lucide-react";
 import { OFFICIAL_PORTAL_LINKS } from "../data/sidebarContent";
 import MascotCharacter from "./MascotCharacter";
@@ -20,6 +21,9 @@ export const Sidemenu = ({
   onNewChat,
   chatHistory,
   onLogout,
+  isAdmin = false,
+  onOpenKnowledge,
+  activeView = "chat",
 }) => {
   const isDark = theme === "dark";
   const [isPortalOpen, setIsPortalOpen] = useState(false);
@@ -100,6 +104,23 @@ export const Sidemenu = ({
           <Plus size={16} className="text-sky-500 shrink-0" />
           <span className="truncate font-semibold">Percakapan Baru</span>
         </button>
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={onOpenKnowledge}
+            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
+              activeView === "knowledge"
+                ? "bg-sky-500/15 border-sky-500/40 text-sky-500"
+                : isDark
+                  ? "bg-slate-800/60 hover:bg-slate-700 text-slate-300 border-slate-700/80"
+                  : "bg-white hover:bg-slate-100 text-slate-700 border-slate-300/80"
+            }`}
+          >
+            <Database size={16} className="text-sky-500 shrink-0" />
+            <span className="truncate font-semibold">Knowledge Manager</span>
+          </button>
+        )}
       </div>
 
       {/* ========================================================
