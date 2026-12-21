@@ -1,0 +1,5 @@
+[functions.process-document]
+verify_jwt = true
+
+[functions.rag-chat]
+verify_jwt = true

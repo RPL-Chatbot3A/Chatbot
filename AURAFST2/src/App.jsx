@@ -1,9 +1,11 @@
+
 import React, { useEffect, useLayoutEffect, useState, useCallback } from "react";
 import { flushSync } from "react-dom";
 import ChatUI from "./components/ChatUI";
 import Sidemenu from "./components/Sidemenu";
 import Auth from "./components/Auth";
 import { supabase } from "./config/supabase";
+import KnowledgeDashboard from "./pages/admin/KnowledgeDashboard";
 
 function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -11,8 +13,9 @@ function App() {
   const [sidebarPrompt, setSidebarPrompt] = useState(null);
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [activeView, setActiveView] = useState("chat");
 
-  // State Tema: Dark Mode (default) & Light Mode dengan persistensi LocalStorage
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem("aura_theme") || "dark";
@@ -22,13 +25,8 @@ function App() {
   });
 
   useLayoutEffect(() => {
-    if (theme === "dark") {
-      document.documentElement.classList.add("dark");
-      document.documentElement.classList.remove("light");
-    } else {
-      document.documentElement.classList.add("light");
-      document.documentElement.classList.remove("dark");
-    }
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    document.documentElement.classList.toggle("light", theme === "light");
   }, [theme]);
 
   useEffect(() => {
@@ -80,8 +78,42 @@ function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    const loadRole = async () => {
+      if (!session?.user?.id) {
+        setIsAdmin(false);
+        setActiveView("chat");
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", session.user.id)
+        .maybeSingle();
+
+      if (!active) return;
+
+      if (error) {
+        console.warn("Gagal memeriksa role pengguna:", error.message);
+        setIsAdmin(false);
+      } else {
+        setIsAdmin(data?.role === "admin");
+      }
+    };
+
+    loadRole();
+
+    return () => {
+      active = false;
+    };
+  }, [session]);
+
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
+
     if (error) {
       console.error("Logout gagal:", error.message);
     }
@@ -91,6 +123,7 @@ function App() {
     setSidebarPrompt(null);
     chatHistory.onNewChat?.();
     setChatSessionId((prev) => prev + 1);
+
     if (window.innerWidth < 640) {
       setIsSidebarOpen(false);
     }
@@ -98,6 +131,7 @@ function App() {
 
   const handleSelectPrompt = (promptText) => {
     setSidebarPrompt({ text: promptText, id: Date.now() });
+
     if (window.innerWidth < 640) {
       setIsSidebarOpen(false);
     }
@@ -107,7 +141,9 @@ function App() {
     return (
       <div
         className={`min-h-screen w-full flex items-center justify-center font-sans transition-colors duration-200 ${
-          theme === "dark" ? "bg-slate-900 text-zinc-100" : "bg-slate-50 text-slate-800"
+          theme === "dark"
+            ? "bg-slate-900 text-zinc-100"
+            : "bg-slate-50 text-slate-800"
         }`}
       >
         <div className="flex flex-col items-center gap-3">
@@ -127,10 +163,11 @@ function App() {
   return (
     <div
       className={`h-dvh w-full flex flex-row overflow-hidden font-sans transition-colors duration-200 ${
-        theme === "dark" ? "bg-slate-900 text-zinc-100" : "bg-slate-50 text-slate-800"
+        theme === "dark"
+          ? "bg-slate-900 text-zinc-100"
+          : "bg-slate-50 text-slate-800"
       }`}
     >
-      {/* Sidemenu Responsif */}
       <aside
         className={`h-full overflow-hidden shrink-0 transition-[flex-basis,opacity,border-color,background-color] duration-300 ease-in-out ${
           isSidebarOpen
@@ -150,10 +187,12 @@ function App() {
           onSelectPrompt={handleSelectPrompt}
           chatHistory={chatHistory}
           onLogout={handleLogout}
+          isAdmin={isAdmin}
+          onOpenKnowledge={() => setActiveView("knowledge")}
+          activeView={activeView}
         />
       </aside>
 
-      {/* Area ChatUI Responsif */}
       <div
         className={`min-w-0 h-full overflow-hidden transition-[flex-basis,opacity] duration-300 ease-in-out ${
           isSidebarOpen
@@ -161,18 +200,25 @@ function App() {
             : "basis-full opacity-100"
         }`}
       >
-        <ChatUI
-          key={chatSessionId}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onNewChat={handleNewChat}
-          isSidebarOpen={isSidebarOpen}
-          onOpenSidebar={() => setIsSidebarOpen(true)}
-          onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
-          externalPrompt={sidebarPrompt}
-          onLogout={handleLogout}
-          onHistoryChange={handleHistoryChange}
-        />
+        {activeView === "knowledge" && isAdmin ? (
+          <KnowledgeDashboard
+            theme={theme}
+            onBack={() => setActiveView("chat")}
+          />
+        ) : (
+          <ChatUI
+            key={chatSessionId}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onNewChat={handleNewChat}
+            isSidebarOpen={isSidebarOpen}
+            onOpenSidebar={() => setIsSidebarOpen(true)}
+            onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
+            externalPrompt={sidebarPrompt}
+            onLogout={handleLogout}
+            onHistoryChange={handleHistoryChange}
+          />
+        )}
       </div>
     </div>
   );
