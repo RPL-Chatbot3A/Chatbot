@@ -65,9 +65,26 @@ export default function KnowledgeDashboard({ theme = "dark", onBack }) {
     setBusy(true); setError(""); setMessage("");
     let storagePath = "";
     try {
-      const pages = await extractPages(file);
-      const fullText = pages.map((p) => p.text).join(" ").trim();
-      if (fullText.length < 40) throw new Error("Teks dokumen tidak terbaca. Jika PDF berupa hasil scan, lakukan OCR terlebih dahulu.");
+const pages = await extractPages(file);
+
+const fullText = pages
+  .map((p) => p.text || "")
+  .join("\n")
+  .trim();
+
+console.log("Nama file:", file.name);
+console.log("Tipe file:", file.type);
+console.log("Jumlah halaman:", pages.length);
+console.log("Isi dokumen:", fullText);
+console.log("Jumlah karakter:", fullText.length);
+
+if (fullText.length === 0) {
+  throw new Error("File berhasil dipilih, tetapi isinya kosong atau gagal dibaca.");
+}
+
+if (fullText.length < 40) {
+  throw new Error(`Isi dokumen hanya ${fullText.length} karakter. Minimal 40 karakter.`);
+}
 
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) throw new Error("Sesi login tidak valid.");
@@ -148,7 +165,28 @@ export default function KnowledgeDashboard({ theme = "dark", onBack }) {
               <p className={`text-sm ${muted}`}>Kelola sumber pengetahuan untuk AI RAG AURA-FST.</p>
             </div>
           </div>
-          <button onClick={() => loadData().catch(e => setError(e.message))} className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-sm ${panel}`}><RefreshCw size={16}/> Refresh</button>
+        <button
+  type="button"
+  disabled={busy}
+  onClick={async () => {
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await loadData();
+      setMessage("Data dokumen berhasil diperbarui.");
+    } catch (e) {
+      setError(e.message || "Gagal memuat ulang data.");
+    } finally {
+      setBusy(false);
+    }
+  }}
+  className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-sm disabled:opacity-50 ${panel}`}
+>
+  <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
+  {busy ? "Memuat..." : "Refresh"}
+</button>
         </header>
 
         <section className="grid sm:grid-cols-3 gap-3">
