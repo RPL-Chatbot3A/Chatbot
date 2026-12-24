@@ -144,7 +144,7 @@ export const Sidemenu = ({
           - Khusus hanya untuk "RIWAYAT PERCAKAPAN"
           - Hanya ada 1 scrollbar yang bersih di seluruh sidebar
           ======================================================== */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      <div className="relative z-10 flex-1 overflow-y-auto p-3 space-y-2">
         <div className="flex items-center justify-between px-2 pt-1 pb-1">
           <p
             className={`text-[11px] font-semibold uppercase tracking-wider ${
@@ -254,13 +254,13 @@ export const Sidemenu = ({
         }`}
       >
         {/* Dropdown Popover Portal & Tautan Resmi */}
-        <div className="relative">
+        <div className="relative z-30">
           <button
             type="button"
             onClick={() => setIsPortalOpen((prev) => !prev)}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer border ${
               isDark
-                ? "bg-slate-800/80 hover:bg-slate-850 text-slate-300 border-slate-750"
+                ? "bg-slate-800/90 hover:bg-slate-800 text-slate-200 border-slate-700"
                 : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
             }`}
           >
@@ -278,9 +278,9 @@ export const Sidemenu = ({
           {/* Isi Popover Link Resmi */}
           {isPortalOpen && (
             <div
-              className={`absolute bottom-12 left-0 right-0 p-2 rounded-2xl border shadow-xl z-50 transition-all ${
+              className={`absolute bottom-12 left-0 right-0 max-h-60 overflow-y-auto p-2 rounded-2xl border shadow-2xl z-50 space-y-0.5 transition-all ${
                 isDark
-                  ? "bg-slate-850 border-slate-700 text-zinc-100 shadow-slate-950/80"
+                  ? "bg-[#0c1322] border-slate-700 text-zinc-100 shadow-slate-950/90"
                   : "bg-white border-slate-200 text-slate-800 shadow-slate-300/60"
               }`}
             >
@@ -306,7 +306,7 @@ export const Sidemenu = ({
                     }}
                     className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                       isDark
-                        ? "hover:bg-slate-750 text-slate-300 hover:text-white"
+                        ? "hover:bg-slate-800 text-slate-200 hover:text-white"
                         : "hover:bg-slate-100 text-slate-700 hover:text-slate-900"
                     }`}
                   >

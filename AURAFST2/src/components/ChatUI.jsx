@@ -760,7 +760,7 @@ export const ChatUI = ({
           </div>
         ) : (
           /* TAMPILAN PERCAKAPAN: MODE CHAT DENGAN ANIMASI TRANSISI HALUS (animate-chat-enter) */
-          <div className="max-w-3xl w-full mx-auto space-y-6 sm:space-y-7 animate-chat-enter">
+          <div className="max-w-3xl w-full mx-auto space-y-6 sm:space-y-7 pb-8 animate-chat-enter">
             {(messages || []).map((msg, index) => {
               if (!msg || !msg.text) return null;
 
