@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { OFFICIAL_PORTAL_LINKS } from "../data/sidebarContent";
 import MascotCharacter from "./MascotCharacter";
+import StagingBadge from "./StagingBadge";
 
 export const Sidemenu = ({
   theme = "dark",
@@ -62,6 +63,7 @@ export const Sidemenu = ({
             >
               AURA-FST
             </span>
+            <StagingBadge />
           </a>
 
           {/* Tombol Tutup Sidebar */}

@@ -16,6 +16,7 @@ import {
 import QuickReplyButtons from "./QuickReplyButtons";
 import FormattedMessage from "./FormattedMessage";
 import MascotCharacter from "./MascotCharacter";
+import StagingBadge from "./StagingBadge";
 import {
   Send,
   Plus,
@@ -627,6 +628,7 @@ export const ChatUI = ({
               >
                 AURA-FST
               </span>
+              <StagingBadge />
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 {isLoading ? "Berbicara..." : "Online"}
