@@ -1,4 +1,5 @@
 import { FAQ_KNOWLEDGE_BASE } from '../data/knowledgeBase';
+import { askAURARAG } from './ragService';
 
 /**
  * Respons instan lokal (< 20ms) untuk salam umum & FAQ resmi
@@ -86,7 +87,7 @@ export const findInstantAnswer = (text) => {
     return `Mohon maaf, saya adalah asisten akademik Fakultas Sains dan Teknologi (FST). Saya hanya dapat membantu pertanyaan seputar aturan akademik, materi sains/teknologi, dan perkuliahan.`;
   }
 
-  for (const item of INSTANT_MAP) {
+  for (const item of INSTANT_MAP.slice(0, 3)) {
     if (item.keywords.some((kw) => lower.includes(kw))) {
       return item.response;
     }
@@ -139,176 +140,27 @@ ${FAQ_KNOWLEDGE_BASE}
  * @returns {Promise<string>}
  */
 export const askGeminiFST = async (userMessage, historyOrChunk, maybeChunk) => {
-  // Parsing parameter fleksibel
   const history = Array.isArray(historyOrChunk) ? historyOrChunk : [];
-  const onChunk = typeof historyOrChunk === 'function' ? historyOrChunk : maybeChunk;
+  const onChunk = typeof historyOrChunk === "function"
+    ? historyOrChunk
+    : maybeChunk;
 
-  // 1. Sanitasi teks input pengguna dan pastikan string terisi
-  const messageText = typeof userMessage === 'string'
+  const messageText = typeof userMessage === "string"
     ? userMessage.trim()
-    : String(userMessage || '').trim();
+    : String(userMessage || "").trim();
 
-  if (!messageText) {
-    throw new Error('Pesan pengguna kosong atau tidak valid.');
-  }
+  if (!messageText) throw new Error("Pesan pengguna kosong atau tidak valid.");
 
-  // 2. Cek respons instan lokal (0ms latency untuk sapaan, bantuan, & quick chat buttons)
+  // Salam dan ucapan terima kasih tetap dijawab secara instan.
   const instantAnswer = findInstantAnswer(messageText);
   if (instantAnswer) {
-    if (typeof onChunk === 'function') onChunk(instantAnswer, instantAnswer);
+    if (typeof onChunk === "function") onChunk(instantAnswer, instantAnswer);
     return instantAnswer;
   }
 
-  // 3. Cek API Key
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-  if (!apiKey || apiKey.includes('MASUKKAN_GEMINI_API_KEY')) {
-    const keyErr = new Error('Kunci API Gemini (VITE_GEMINI_API_KEY) belum dikonfigurasi di file .env');
-    console.error('Kunci API Gemini belum tersedia:', keyErr);
-    throw keyErr;
-  }
-
-  // 4. Model Gemini Flash Terbaru & Ringan (gemini-3.8-flash)
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:streamGenerateContent?alt=sse&key=${apiKey}`;
-
-  // 5. Susun contents dengan riwayat percakapan (Multi-turn Context)
-  const formattedContents = [];
-
-  if (Array.isArray(history) && history.length > 0) {
-    // Ambil maksimal 8-10 pesan terakhir agar tetap hemat token dan fokus
-    const recentHistory = history.slice(-10);
-
-    for (const item of recentHistory) {
-      const itemText = typeof item?.text === 'string'
-        ? item.text.trim()
-        : String(item?.text || '').trim();
-
-      if (!itemText) continue;
-
-      const itemRole = (item.role === 'model' || item.sender === 'bot') ? 'model' : 'user';
-
-      // Turn pertama di Gemini API harus selalu role 'user'
-      if (formattedContents.length === 0 && itemRole !== 'user') {
-        continue;
-      }
-
-      // Hindari duplikasi role yang sama berurutan
-      const lastItem = formattedContents[formattedContents.length - 1];
-      if (lastItem && lastItem.role === itemRole) {
-        lastItem.parts[0].text += `\n${itemText}`;
-      } else {
-        formattedContents.push({
-          role: itemRole,
-          parts: [{ text: itemText }],
-        });
-      }
-    }
-  }
-
-  // Pastikan pesan terakhir di riwayat tidak 'user' berurutan dengan pertanyaan saat ini
-  const lastHistoryItem = formattedContents[formattedContents.length - 1];
-  if (lastHistoryItem && lastHistoryItem.role === 'user') {
-    formattedContents.push({
-      role: 'model',
-      parts: [{ text: 'Baik, silakan lanjutkan pertanyaan Anda.' }],
-    });
-  }
-
-  // Tambahkan pertanyaan user saat ini di bagian akhir contents
-  formattedContents.push({
-    role: 'user',
-    parts: [{ text: messageText }],
-  });
-
-  const payload = {
-    contents: formattedContents,
-    system_instruction: {
-      parts: [{ text: buildSystemInstruction() }],
-    },
-    generationConfig: {
-      temperature: 0.2,      // Presisi untuk aturan & rumus, luwes untuk sains/koding
-      maxOutputTokens: 600,  // Cepat dan hemat token
-    },
-  };
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      const errMsg = errorData?.error?.message || `HTTP ${response.status} (${response.statusText})`;
-      console.error('Detail error response dari Gemini API:', {
-        status: response.status,
-        statusText: response.statusText,
-        errorData,
-        payloadSent: payload,
-      });
-
-      if (response.status === 503 || response.status === 429 || errMsg.toLowerCase().includes('demand')) {
-        const busyMsg = `⚠️ Server AI sedang padat. Namun Anda tetap dapat menggunakan menu cepat di atas atau hubungi WhatsApp TU FST di **0812-3456-7890**.`;
-        if (typeof onChunk === 'function') onChunk(busyMsg, busyMsg);
-        return busyMsg;
-      }
-
-      throw new Error(`Gemini API Error (${response.status}): ${errMsg}`);
-    }
-
-    // 6. Stream chunks realtime ke UI
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let accumulatedText = '';
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('data:')) {
-          const jsonStr = trimmed.replace(/^data:\s*/, '');
-          if (!jsonStr || jsonStr === '[DONE]') continue;
-
-          try {
-            const parsed = JSON.parse(jsonStr);
-            const chunkText = parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (chunkText) {
-              accumulatedText += chunkText;
-              if (typeof onChunk === 'function') {
-                onChunk(accumulatedText, chunkText);
-              }
-            }
-          } catch (e) {
-            // Abaikan chunk parsial
-          }
-        }
-      }
-    }
-
-    return accumulatedText.trim() || 'Maaf, saya tidak dapat merumuskan jawaban saat ini.';
-  } catch (err) {
-    clearTimeout(timeoutId);
-
-    if (err.name === 'AbortError') {
-      const timeoutMsg = `⏱️ Respon server melebihi batas waktu. Silakan gunakan menu pilihan cepat atau ulangi pertanyaan Anda.`;
-      if (typeof onChunk === 'function') onChunk(timeoutMsg, timeoutMsg);
-      return timeoutMsg;
-    }
-
-    console.error('Detail error asli pada askGeminiFST:', err);
-    throw err;
-  }
+  // Semua pertanyaan lain melewati RAG di backend.
+  // API key Gemini tidak lagi dipanggil langsung dari browser.
+  const answer = await askAURARAG(messageText, history);
+  if (typeof onChunk === "function") onChunk(answer, answer);
+  return answer;
 };

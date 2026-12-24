@@ -132,7 +132,10 @@ export const ChatUI = ({
           }
         }
       } catch (error) {
-        console.warn("Sesi belum aktif / mode guest (tidak ada riwayat cloud):", error?.message);
+        console.warn(
+          "Sesi belum aktif / mode guest (tidak ada riwayat cloud):",
+          error?.message,
+        );
       } finally {
         if (!cancelled) {
           setIsHistoryLoading(false);
@@ -250,7 +253,7 @@ export const ChatUI = ({
                   minute: "2-digit",
                 }),
               },
-            ]
+            ],
       );
       setActiveConversationId(conversationId);
       setErrorMessage("");
@@ -267,7 +270,9 @@ export const ChatUI = ({
     try {
       const success = await deleteConversation(conversationId);
       if (success) {
-        setConversations((prev) => (prev || []).filter((c) => c.id !== conversationId));
+        setConversations((prev) =>
+          (prev || []).filter((c) => c.id !== conversationId),
+        );
         if (activeConversationId === conversationId) {
           handleNewChat();
         }
@@ -307,7 +312,9 @@ export const ChatUI = ({
 
     const validation = validateAndSanitizeTopic(String(rawText));
     if (!validation.isValid) {
-      setErrorMessage(validation.errorMessage || validation.message || "Pesan tidak valid.");
+      setErrorMessage(
+        validation.errorMessage || validation.message || "Pesan tidak valid.",
+      );
       return;
     }
 
@@ -385,11 +392,18 @@ export const ChatUI = ({
 
             if (currentConvId) {
               await saveUserMessage(currentConvId, userId, cleanText);
-              await saveAssistantMessage(currentConvId, userId, instantResponse);
+              await saveAssistantMessage(
+                currentConvId,
+                userId,
+                instantResponse,
+              );
               await updateConversationTime(currentConvId);
             }
           } catch (dbErr) {
-            console.warn("Penyimpanan riwayat instan ke Supabase dilewati:", dbErr?.message);
+            console.warn(
+              "Penyimpanan riwayat instan ke Supabase dilewati:",
+              dbErr?.message,
+            );
           }
         })();
       }
@@ -433,7 +447,10 @@ export const ChatUI = ({
           }
           return currentConvId;
         } catch (dbErr) {
-          console.warn("Penyimpanan pesan user ke Supabase dilewati:", dbErr?.message);
+          console.warn(
+            "Penyimpanan pesan user ke Supabase dilewati:",
+            dbErr?.message,
+          );
           return activeConversationId;
         }
       })();
@@ -468,13 +485,19 @@ export const ChatUI = ({
               await saveAssistantMessage(convId, userId, aiResponseText);
               await updateConversationTime(convId);
             } catch (saveErr) {
-              console.warn("Gagal menyimpan balasan bot ke Supabase:", saveErr?.message);
+              console.warn(
+                "Gagal menyimpan balasan bot ke Supabase:",
+                saveErr?.message,
+              );
             }
           }
         });
       }
     } catch (geminiError) {
-      console.error("Detail error asli saat memanggil Gemini API:", geminiError);
+      console.error(
+        "Detail error asli saat memanggil Gemini API:",
+        geminiError,
+      );
       const fallbackMsg = {
         id: `bot-err-${Date.now()}`,
         sender: "bot",
@@ -498,7 +521,10 @@ export const ChatUI = ({
       try {
         await saveAssistantMessage(currentConvId, userId, aiResponseText);
       } catch (dbAssistantErr) {
-        console.error("Catatan: Gagal menyimpan jawaban AI ke Supabase (jawaban tetap tampil di UI):", dbAssistantErr);
+        console.error(
+          "Catatan: Gagal menyimpan jawaban AI ke Supabase (jawaban tetap tampil di UI):",
+          dbAssistantErr,
+        );
       }
     }
   };
@@ -587,7 +613,11 @@ export const ChatUI = ({
           </button>
 
           {/* Maskot Avatar Mini di Header */}
-          <div className="flex items-center gap-2 select-none min-w-0">
+          <div
+            className={`flex items-center gap-2 select-none min-w-0 transition-all ${
+              isSidebarOpen ? "md:opacity-0" : "opacity-100"
+            }`}
+          >
             <MascotCharacter size="xs" theme={theme} isSpeaking={isLoading} />
             <div className="flex items-center gap-1.5 min-w-0">
               <span
@@ -611,8 +641,12 @@ export const ChatUI = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              aria-label={isDark ? "Beralih ke Mode Terang" : "Beralih ke Mode Gelap"}
-              title={isDark ? "Beralih ke Mode Terang" : "Beralih ke Mode Gelap"}
+              aria-label={
+                isDark ? "Beralih ke Mode Terang" : "Beralih ke Mode Gelap"
+              }
+              title={
+                isDark ? "Beralih ke Mode Terang" : "Beralih ke Mode Gelap"
+              }
               className={`p-2 rounded-full transition-all cursor-pointer border ${
                 isDark
                   ? "bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 border-slate-700/80 shadow-xs"
@@ -671,8 +705,9 @@ export const ChatUI = ({
                 isDark ? "text-slate-300" : "text-slate-600"
               }`}
             >
-              Siap nemenin kamu ngobrol, eksplorasi materi sains &amp; teknologi,
-              serta bantu kebutuhan informasi akademik FST dengan cepat.
+              Siap nemenin kamu ngobrol, eksplorasi materi sains &amp;
+              teknologi, serta bantu kebutuhan informasi akademik FST dengan
+              cepat.
             </p>
 
             {/* 4 Kartu Opsi Cepat / Quick Cards (Sesuai Desain Referensi) */}
@@ -741,7 +776,9 @@ export const ChatUI = ({
                         : "bg-linear-to-b from-sky-600 to-blue-600 text-white"
                     }`}
                   >
-                    <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                    <p className="whitespace-pre-wrap wrap-break-word">
+                      {msg.text}
+                    </p>
                   </div>
                 </div>
               ) : (
@@ -775,7 +812,7 @@ export const ChatUI = ({
                       </span>
                     </div>
 
-                    <div className="break-words">
+                    <div className="wrap-break-word">
                       <FormattedMessage content={msg.text} theme={theme} />
                     </div>
 
@@ -789,8 +826,8 @@ export const ChatUI = ({
                           copiedId === msg.id
                             ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
                             : isDark
-                            ? "bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border-slate-700/60"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 border-slate-200"
+                              ? "bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border-slate-700/60"
+                              : "bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 border-slate-200"
                         }`}
                       >
                         {copiedId === msg.id ? (
@@ -947,15 +984,15 @@ export const ChatUI = ({
                   disabled={isLoading || !inputText.trim()}
                   aria-label="Kirim pesan"
                   title="Kirim pesan"
-                  className={`flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full transition-all shrink-0 cursor-pointer ${
+                  className={`flex items-center justify-center pr-0.5 pt-0.5 w-8 h-8 sm:w-9 sm:h-9 rounded-full transition-all shrink-0 cursor-pointer ${
                     inputText.trim() && !isLoading
                       ? "bg-linear-to-br from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white shadow-md shadow-sky-500/25 scale-100 opacity-100 hover:scale-105 active:scale-95"
                       : isDark
-                      ? "bg-slate-700/60 text-slate-500 opacity-60 cursor-not-allowed"
-                      : "bg-slate-200 text-slate-400 opacity-60 cursor-not-allowed"
+                        ? "opacity-0"
+                        : "opacity-0"
                   }`}
                 >
-                  <Send size={15} />
+                  <Send size={16} />
                 </button>
               </div>
             </div>
