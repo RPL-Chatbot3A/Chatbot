@@ -1,5 +1,5 @@
 import { FAQ_KNOWLEDGE_BASE } from '../data/knowledgeBase';
-import { askAURARAG } from './ragService';
+import { askAURARAG, consumeGuestInstantQuota } from './ragService';
 
 /**
  * Respons instan lokal (< 20ms) untuk salam umum & FAQ resmi
@@ -141,11 +141,18 @@ ${FAQ_KNOWLEDGE_BASE}
  * @param {Function} [maybeChunk] - Callback realtime stream
  * @returns {Promise<string>}
  */
-export const askGeminiFST = async (userMessage, historyOrChunk, maybeChunk) => {
+export const askGeminiFST = async (
+  userMessage,
+  historyOrChunk,
+  maybeChunk,
+  options = {},
+) => {
   const history = Array.isArray(historyOrChunk) ? historyOrChunk : [];
   const onChunk = typeof historyOrChunk === "function"
     ? historyOrChunk
     : maybeChunk;
+  const isGuest = Boolean(options?.isGuest);
+  const guestId = options?.guestId || null;
 
   const messageText = typeof userMessage === "string"
     ? userMessage.trim()
@@ -153,16 +160,26 @@ export const askGeminiFST = async (userMessage, historyOrChunk, maybeChunk) => {
 
   if (!messageText) throw new Error("Pesan pengguna kosong atau tidak valid.");
 
-  // Salam dan ucapan terima kasih tetap dijawab secara instan.
+  // Salam dan ucapan terima kasih dijawab instan, namun untuk guest tetap divalidasi di server.
   const instantAnswer = findInstantAnswer(messageText);
   if (instantAnswer) {
+    let guestQuota = null;
+    if (isGuest && guestId) {
+      guestQuota = await consumeGuestInstantQuota(guestId);
+    }
     if (typeof onChunk === "function") onChunk(instantAnswer, instantAnswer);
-    return instantAnswer;
+    return guestQuota ? { text: instantAnswer, guestQuota } : instantAnswer;
   }
 
   // Semua pertanyaan lain melewati RAG di backend.
   // API key Gemini tidak lagi dipanggil langsung dari browser.
-  const answer = await askAURARAG(messageText, history);
-  if (typeof onChunk === "function") onChunk(answer, answer);
-  return answer;
+  const result = await askAURARAG(
+    messageText,
+    history,
+    isGuest && guestId ? { guestId } : {},
+  );
+  if (typeof onChunk === "function") onChunk(result.answer, result.answer);
+  return result.guestQuota
+    ? { text: result.answer, guestQuota: result.guestQuota }
+    : result.answer;
 };

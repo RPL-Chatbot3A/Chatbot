@@ -1,9 +1,15 @@
 import React, { useState } from "react";
 import { supabase } from "../config/supabase";
-import { Mail, Lock, UserRound, Sun, Moon } from "lucide-react";
+import { Mail, Lock, UserRound, Sun, Moon, X } from "lucide-react";
 import MascotCharacter from "./MascotCharacter";
 
-function Auth({ theme = "dark", onToggleTheme }) {
+function Auth({
+  theme = "dark",
+  onToggleTheme,
+  isModal = false,
+  onClose,
+  promptMessage = "",
+}) {
   const isDark = theme === "dark";
 
   const [isLogin, setIsLogin] = useState(true);
@@ -52,14 +58,18 @@ function Auth({ theme = "dark", onToggleTheme }) {
 
   return (
     <div
-      className={`min-h-screen w-full flex items-center justify-center font-sans p-4 relative transition-colors duration-200 ${
-        isDark
-          ? "bg-linear-to-b from-slate-900 via-slate-850 to-slate-950 text-zinc-100"
-          : "bg-linear-to-b from-slate-100 via-white to-slate-100 text-slate-800"
+      className={`${
+        isModal
+          ? "fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm overflow-y-auto"
+          : isDark
+            ? "min-h-screen bg-linear-to-b from-slate-900 via-slate-850 to-slate-950"
+            : "min-h-screen bg-linear-to-b from-slate-100 via-white to-slate-100"
+      } w-full flex items-center justify-center font-sans p-4 relative transition-colors duration-200 ${
+        isDark ? "text-zinc-100" : "text-slate-800"
       }`}
     >
       {/* Tombol Toggle Tema di Pojok Kanan Atas */}
-      {onToggleTheme && (
+      {!isModal && onToggleTheme && (
         <button
           type="button"
           onClick={onToggleTheme}
@@ -101,12 +111,38 @@ function Auth({ theme = "dark", onToggleTheme }) {
 
         {/* Kartu Login / Register */}
         <div
-          className={`border rounded-3xl p-7 sm:p-8 shadow-2xl transition-colors duration-200 ${
+          className={`relative border rounded-3xl p-7 sm:p-8 shadow-2xl transition-colors duration-200 ${
             isDark
-              ? "bg-slate-800/90 border-slate-700/80 shadow-slate-950/60"
+              ? "bg-slate-800/95 border-slate-700/80 shadow-slate-950/60"
               : "bg-white border-slate-200 shadow-slate-200"
           }`}
         >
+          {isModal && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup modal login"
+              className={`absolute top-4 right-4 p-2 rounded-full transition-colors cursor-pointer ${
+                isDark
+                  ? "text-slate-400 hover:text-white hover:bg-slate-700"
+                  : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              }`}
+            >
+              <X size={18} />
+            </button>
+          )}
+
+          {promptMessage && (
+            <div
+              className={`mb-5 px-4 py-2.5 rounded-xl border text-xs sm:text-sm text-center font-medium ${
+                isDark
+                  ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                  : "bg-amber-50 border-amber-200 text-amber-800"
+              }`}
+            >
+              {promptMessage}
+            </div>
+          )}
           <h2
             className={`text-xl font-semibold text-center mb-2 ${
               isDark ? "text-zinc-100" : "text-slate-900"

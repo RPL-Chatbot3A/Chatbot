@@ -1,7 +1,16 @@
 import React, { useState, useEffect, useRef } from "react";
 import { validateAndSanitizeTopic } from "../utils/chatValidator";
 import { askGeminiFST, findInstantAnswer } from "../services/geminiService";
-import { getOrCreateUserSession } from "../services/authService";
+import { fetchGuestQuota } from "../services/ragService";
+import {
+  GUEST_QUERY_LIMIT,
+  getOrCreateGuestId,
+  getGuestQueryCount,
+  setGuestQueryCount,
+  getGuestMessages,
+  saveGuestMessages,
+  clearGuestChatState,
+} from "../services/guestService";
 
 import {
   createConversation,
@@ -33,6 +42,7 @@ import {
   Copy,
   Check,
   ChevronDown,
+  LogIn,
 } from "lucide-react";
 
 /**
@@ -82,13 +92,22 @@ export const ChatUI = ({
   onOpenSidebar,
   onToggleSidebar,
   externalPrompt,
+  session = null,
+  onOpenAuth,
   onLogout,
   onHistoryChange,
 }) => {
   const isDark = theme === "dark";
 
-  // Inisialisasi awal dengan array kosong agar tampilan Hero tampil bersih secara default
-  const [messages, setMessages] = useState([]);
+  // Inisialisasi awal: jika guest, pulihkan percakapan tamu dari localStorage agar tahan refresh
+  const [messages, setMessages] = useState(() =>
+    session?.user?.id ? [] : getGuestMessages()
+  );
+  const [guestId] = useState(() => getOrCreateGuestId());
+  const [guestQueryCount, setGuestQueryCountState] = useState(() =>
+    getGuestQueryCount()
+  );
+  const guestRemaining = Math.max(GUEST_QUERY_LIMIT - guestQueryCount, 0);
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -111,45 +130,87 @@ export const ChatUI = ({
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
   const mainContainerRef = useRef(null);
+  const messagesRef = useRef(messages);
 
-  // Mengambil sesi login dan memuat riwayat percakapan dari Supabase
+  useEffect(() => {
+    messagesRef.current = messages;
+    if (!userId) {
+      saveGuestMessages(messages);
+    }
+  }, [messages, userId]);
+
+  // Sinkronisasi sesi login, migrasi percakapan guest -> akun, & sinkronisasi kuota server
   useEffect(() => {
     let cancelled = false;
 
-    const initializeChatHistory = async () => {
-      try {
-        setIsHistoryLoading(true);
+    const syncSessionAndHistory = async () => {
+      const activeUserId = session?.user?.id || null;
 
-        const session = await getOrCreateUserSession();
-        const currentUserId = session?.user?.id;
+      if (activeUserId) {
+        setUserId(activeUserId);
+        try {
+          setIsHistoryLoading(true);
 
-        if (cancelled) return;
+          // Jika pengguna baru saja login dari mode guest dan memiliki percakapan aktif,
+          // simpan percakapan tersebut ke Supabase agar riwayat tetap terjaga.
+          const pendingGuestMessages = messagesRef.current || [];
+          if (!activeConversationId && pendingGuestMessages.length > 0) {
+            const firstUserMsg = pendingGuestMessages.find(
+              (m) => m?.sender === "user" && m?.text
+            );
+            if (firstUserMsg) {
+              const titleText = String(firstUserMsg.text).trim();
+              const title =
+                titleText.length > 30
+                  ? `${titleText.substring(0, 30)}...`
+                  : titleText || "Percakapan Baru";
+              const newConv = await createConversation(activeUserId, title);
+              if (newConv && !cancelled) {
+                for (const m of pendingGuestMessages) {
+                  if (!m?.text) continue;
+                  if (m.sender === "user") {
+                    await saveUserMessage(newConv.id, activeUserId, m.text);
+                  } else {
+                    await saveAssistantMessage(newConv.id, activeUserId, m.text);
+                  }
+                }
+                await updateConversationTime(newConv.id);
+                setActiveConversationId(newConv.id);
+                clearGuestChatState();
+              }
+            }
+          }
 
-        if (currentUserId) {
-          setUserId(currentUserId);
-          const history = await getConversations(currentUserId);
+          const history = await getConversations(activeUserId);
           if (!cancelled) {
             setConversations(history || []);
           }
+        } catch (error) {
+          console.warn("Gagal menyinkronkan riwayat percakapan:", error?.message);
+        } finally {
+          if (!cancelled) setIsHistoryLoading(false);
         }
-      } catch (error) {
-        console.warn(
-          "Sesi belum aktif / mode guest (tidak ada riwayat cloud):",
-          error?.message,
-        );
-      } finally {
-        if (!cancelled) {
-          setIsHistoryLoading(false);
+      } else {
+        setUserId(null);
+        setConversations([]);
+        setActiveConversationId(null);
+        setIsHistoryLoading(false);
+
+        const serverQuota = await fetchGuestQuota(guestId);
+        if (!cancelled && serverQuota && typeof serverQuota.used === "number") {
+          const synced = Math.max(getGuestQueryCount(), serverQuota.used);
+          setGuestQueryCount(synced);
+          setGuestQueryCountState(synced);
         }
       }
     };
 
-    initializeChatHistory();
+    syncSessionAndHistory();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [session?.user?.id, guestId]);
 
   // Auto-scroll halus ke pesan terbaru setiap kali pesan dikirim/diterima
   const scrollToBottom = (behavior = "smooth") => {
@@ -223,9 +284,9 @@ export const ChatUI = ({
     }
   };
 
-  // Membuka percakapan lama dari Supabase
+  // Membuka percakapan lama dari Supabase (khusus user yang sudah login)
   const handleOpenConversation = async (conversationId) => {
-    if (conversationId === activeConversationId) return;
+    if (!userId || conversationId === activeConversationId) return;
 
     try {
       setIsLoading(true);
@@ -268,6 +329,7 @@ export const ChatUI = ({
 
   // Menghapus percakapan dari Supabase
   const handleDeleteConversation = async (conversationId) => {
+    if (!userId) return;
     try {
       const success = await deleteConversation(conversationId);
       if (success) {
@@ -289,6 +351,9 @@ export const ChatUI = ({
     setInputText("");
     setErrorMessage("");
     setMessages([]);
+    if (!userId) {
+      saveGuestMessages([]);
+    }
   };
 
   // Mengirim data riwayat ke parent (App.jsx) untuk ditampilkan di Sidemenu
@@ -330,6 +395,15 @@ export const ChatUI = ({
       return;
     }
 
+    // Validasi kuota guest sebelum mengirim pertanyaan ke-6
+    if (!userId && guestQueryCount >= GUEST_QUERY_LIMIT) {
+      const limitMsg =
+        "Kuota 5 pertanyaan untuk mode tamu telah habis. Silakan login untuk melanjutkan percakapan.";
+      setErrorMessage(limitMsg);
+      onOpenAuth?.(limitMsg);
+      return;
+    }
+
     const timestamp = new Date().toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
@@ -353,11 +427,70 @@ export const ChatUI = ({
     };
 
     // ========================================================
-    // 2. CEK RESPONS INSTAN CEPAT (0ms LATENCY UNTUK QUICK CHAT & FAQ KAMPUS)
+    // 2. CEK RESPONS INSTAN CEPAT (UNTUK QUICK CHAT & SALAM)
     // ========================================================
     const instantResponse = findInstantAnswer(cleanText);
 
     if (instantResponse) {
+      if (!userId) {
+        // Mode guest tetap memvalidasi kuota & rate limit ke server
+        setMessages((prev) => [...(prev || []), userMsg]);
+        setInputText("");
+        setIsLoading(true);
+        setTimeout(() => scrollToBottom("smooth"), 50);
+
+        try {
+          const res = await askGeminiFST(cleanText, currentChatHistory, undefined, {
+            isGuest: true,
+            guestId,
+          });
+          const nextUsed =
+            typeof res === "object" && res?.guestQuota?.used !== undefined
+              ? res.guestQuota.used
+              : guestQueryCount + 1;
+          setGuestQueryCount(nextUsed);
+          setGuestQueryCountState(nextUsed);
+
+          const botMsg = {
+            id: `bot-${Date.now()}`,
+            sender: "bot",
+            text: instantResponse,
+            timestamp,
+          };
+          setMessages((prev) => [...(prev || []), botMsg]);
+        } catch (guestErr) {
+          if (guestErr?.code === "GUEST_QUOTA_EXCEEDED") {
+            setMessages((prev) =>
+              (prev || []).filter((m) => m.id !== userMsg.id)
+            );
+            setGuestQueryCount(GUEST_QUERY_LIMIT);
+            setGuestQueryCountState(GUEST_QUERY_LIMIT);
+            setErrorMessage(guestErr.message);
+            onOpenAuth?.(guestErr.message);
+          } else if (guestErr?.code === "RATE_LIMITED") {
+            setMessages((prev) =>
+              (prev || []).filter((m) => m.id !== userMsg.id)
+            );
+            setErrorMessage(guestErr.message);
+          } else {
+            // Fallback jika Edge Function belum terdeploy / offline: tetap hitung kuota lokal & tampilkan jawaban instan tanpa error "Sesi login tidak ditemukan"
+            const nextUsed = guestQueryCount + 1;
+            setGuestQueryCount(nextUsed);
+            setGuestQueryCountState(nextUsed);
+            const botMsg = {
+              id: `bot-${Date.now()}`,
+              sender: "bot",
+              text: instantResponse,
+              timestamp,
+            };
+            setMessages((prev) => [...(prev || []), botMsg]);
+          }
+        } finally {
+          setIsLoading(false);
+        }
+        return;
+      }
+
       const botMsg = {
         id: `bot-${Date.now()}`,
         sender: "bot",
@@ -457,14 +590,28 @@ export const ChatUI = ({
       })();
     }
 
-    // Pemanggilan API Gemini dengan riwayat sesi aktif
+    // Pemanggilan API Gemini / RAG dengan riwayat sesi aktif
     let aiResponseText = "";
     try {
-      const response = await askGeminiFST(cleanText, currentChatHistory);
+      const response = await askGeminiFST(
+        cleanText,
+        currentChatHistory,
+        undefined,
+        { isGuest: !userId, guestId }
+      );
       aiResponseText =
         typeof response === "object" && response !== null
           ? response.text || response.response
           : response;
+
+      if (!userId) {
+        const nextUsed =
+          typeof response === "object" && response?.guestQuota?.used !== undefined
+            ? response.guestQuota.used
+            : guestQueryCount + 1;
+        setGuestQueryCount(nextUsed);
+        setGuestQueryCountState(nextUsed);
+      }
 
       const botMsg = {
         id: `bot-${Date.now()}`,
@@ -499,6 +646,21 @@ export const ChatUI = ({
         "Detail error asli saat memanggil Gemini API:",
         geminiError,
       );
+      if (!userId && geminiError?.code === "GUEST_QUOTA_EXCEEDED") {
+        setMessages((prev) => (prev || []).filter((m) => m.id !== userMsg.id));
+        setGuestQueryCount(GUEST_QUERY_LIMIT);
+        setGuestQueryCountState(GUEST_QUERY_LIMIT);
+        setErrorMessage(geminiError.message);
+        onOpenAuth?.(geminiError.message);
+        setIsLoading(false);
+        return;
+      }
+      if (!userId && geminiError?.code === "RATE_LIMITED") {
+        setMessages((prev) => (prev || []).filter((m) => m.id !== userMsg.id));
+        setErrorMessage(geminiError.message);
+        setIsLoading(false);
+        return;
+      }
       const fallbackMsg = {
         id: `bot-err-${Date.now()}`,
         sender: "bot",
@@ -914,6 +1076,55 @@ export const ChatUI = ({
               >
                 &times;
               </button>
+            </div>
+          )}
+
+          {/* Banner Sisa Kuota Guest + Tombol Login */}
+          {!userId && (
+            <div
+              className={`mb-2 px-3.5 py-1.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                guestRemaining === 0
+                  ? isDark
+                    ? "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                    : "bg-rose-50 border-rose-200 text-rose-700"
+                  : guestRemaining === 1
+                    ? isDark
+                      ? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                      : "bg-amber-50 border-amber-200 text-amber-800"
+                    : isDark
+                      ? "bg-slate-800/80 border-slate-700/80 text-slate-300"
+                      : "bg-white border-slate-200 text-slate-600"
+              }`}
+            >
+              <span>
+                {guestRemaining > 0 ? (
+                  <>
+                    Mode Tamu • Sisa kuota:{" "}
+                    <strong className="font-semibold">
+                      {guestRemaining}/{GUEST_QUERY_LIMIT}
+                    </strong>{" "}
+                    pertanyaan
+                  </>
+                ) : (
+                  "Kuota mode tamu habis (0/5). Silakan login untuk melanjutkan."
+                )}
+              </span>
+              {onOpenAuth && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenAuth(
+                      guestRemaining === 0
+                        ? "Kuota 5 pertanyaan untuk mode tamu telah habis. Silakan login untuk melanjutkan percakapan."
+                        : ""
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-white font-semibold text-[11px] shrink-0 cursor-pointer transition-colors"
+                >
+                  <LogIn size={12} />
+                  <span>Login</span>
+                </button>
+              )}
             </div>
           )}
 

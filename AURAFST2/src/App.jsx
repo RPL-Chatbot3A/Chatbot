@@ -21,6 +21,8 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [activeView, setActiveView] = useState("chat");
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authPromptMessage, setAuthPromptMessage] = useState("");
 
   const [theme, setTheme] = useState(() => {
     try {
@@ -79,6 +81,10 @@ function App() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, currentSession) => {
       setSession(currentSession);
+      if (currentSession) {
+        setIsAuthModalOpen(false);
+        setAuthPromptMessage("");
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -125,6 +131,11 @@ function App() {
     }
   };
 
+  const handleOpenAuth = useCallback((promptMsg = "") => {
+    setAuthPromptMessage(typeof promptMsg === "string" ? promptMsg : "");
+    setIsAuthModalOpen(true);
+  }, []);
+
   const handleNewChat = () => {
     setSidebarPrompt(null);
     chatHistory.onNewChat?.();
@@ -158,10 +169,6 @@ function App() {
         </div>
       </div>
     );
-  }
-
-  if (!session) {
-    return <Auth theme={theme} onToggleTheme={toggleTheme} />;
   }
 
   return (
@@ -200,6 +207,8 @@ function App() {
           onSelectPrompt={handleSelectPrompt}
           chatHistory={chatHistory}
           onLogout={handleLogout}
+          isAuthenticated={Boolean(session)}
+          onOpenAuth={() => handleOpenAuth()}
           isAdmin={isAdmin}
           onOpenKnowledge={() => setActiveView("knowledge")}
           activeView={activeView}
@@ -223,11 +232,24 @@ function App() {
             onOpenSidebar={() => setIsSidebarOpen(true)}
             onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
             externalPrompt={sidebarPrompt}
+            session={session}
+            onOpenAuth={handleOpenAuth}
             onLogout={handleLogout}
             onHistoryChange={handleHistoryChange}
           />
         )}
       </div>
+
+      {/* Modal Login Existing saat Guest memilih login atau kuota habis */}
+      {!session && isAuthModalOpen && (
+        <Auth
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          isModal
+          onClose={() => setIsAuthModalOpen(false)}
+          promptMessage={authPromptMessage}
+        />
+      )}
     </div>
   );
 }

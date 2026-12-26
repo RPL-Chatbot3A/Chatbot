@@ -4,6 +4,7 @@ import {
   MessageSquare,
   Trash2,
   LogOut,
+  LogIn,
   PanelLeft,
   PanelLeftClose,
   Globe,
@@ -23,6 +24,8 @@ export const Sidemenu = ({
   onNewChat,
   chatHistory,
   onLogout,
+  isAuthenticated = false,
+  onOpenAuth,
   isAdmin = false,
   onOpenKnowledge,
   activeView = "chat",
@@ -191,7 +194,9 @@ export const Sidemenu = ({
                 isDark ? "text-slate-500" : "text-slate-400"
               }`}
             >
-              Belum ada riwayat percakapan.
+              {isAuthenticated
+                ? "Belum ada riwayat percakapan."
+                : "Mode Tamu — Login untuk menyimpan riwayat percakapan secara permanen."}
             </p>
           </div>
         ) : (
@@ -340,20 +345,42 @@ export const Sidemenu = ({
           </span>
         </div>
 
-        {/* Tombol Logout */}
-        {onLogout && (
-          <button
-            type="button"
-            onClick={onLogout}
-            className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
-              isDark
-                ? "text-slate-400 hover:text-rose-400 hover:bg-rose-500/10"
-                : "text-slate-600 hover:text-rose-600 hover:bg-rose-50"
-            }`}
-          >
-            <LogOut size={14} className="shrink-0" />
-            <span>Keluar Akun</span>
-          </button>
+        {/* Tombol Login (Mode Tamu) atau Logout (Sudah Login) */}
+        {isAuthenticated ? (
+          onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                isDark
+                  ? "text-slate-400 hover:text-rose-400 hover:bg-rose-500/10"
+                  : "text-slate-600 hover:text-rose-600 hover:bg-rose-50"
+              }`}
+            >
+              <LogOut size={14} className="shrink-0" />
+              <span>Keluar Akun</span>
+            </button>
+          )
+        ) : (
+          onOpenAuth && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenAuth();
+                if (typeof window !== "undefined" && window.innerWidth < 768) {
+                  onCloseSidebar?.();
+                }
+              }}
+              className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
+                isDark
+                  ? "bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border-sky-500/30"
+                  : "bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200"
+              }`}
+            >
+              <LogIn size={14} className="shrink-0" />
+              <span>Login / Daftar Akun</span>
+            </button>
+          )
         )}
       </div>
     </div>

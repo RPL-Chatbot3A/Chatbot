@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-guest-session-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -11,6 +11,44 @@ export function json(data: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+export function getServiceClient() {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  if (!supabaseUrl || !serviceKey) {
+    throw new Error("Konfigurasi SUPABASE_SERVICE_ROLE_KEY belum diatur di Supabase.");
+  }
+  return createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export async function getOptionalUserContext(req: Request) {
+  const authHeader = req.headers.get("Authorization") || "";
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
+  if (!supabaseUrl || !anonKey) throw new Error("Konfigurasi Supabase Edge Function belum lengkap.");
+
+  if (!token || token === anonKey || !token.startsWith("eyJ")) {
+    return { isGuest: true as const, client: null, user: null, role: "guest" };
+  }
+
+  const client = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: { user }, error } = await client.auth.getUser(token);
+  if (error || !user) {
+    return { isGuest: true as const, client: null, user: null, role: "guest" };
+  }
+
+  const { data: profile } = await client
+    .from("profiles").select("role").eq("id", user.id).maybeSingle();
+
+  return { isGuest: false as const, client, user, role: profile?.role ?? "student" };
 }
 
 export async function getUserContext(req: Request) {
